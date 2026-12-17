@@ -70,7 +70,10 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - `src/app/_components/TaskBoardSection.tsx`：`connection()` のあと DB から一覧を読む async の Server Component。`page.tsx` で `<Suspense>` に包んでいる（`cacheComponents` が有効なため）。
 - `src/app/_components/TaskBoard.tsx`：画面本体（Client Component）。`useOptimistic` でサーバーの応答を待たずに一覧へ反映し、失敗したら自動で元に戻してエラー（`role="alert"`）を出す。Server Action は props で受け取る。
   - `await` のあとの state 更新は `startTransition` で包む（包まないとトランジションの外の更新になる）。
-- 削除の確認ダイアログは `DeleteConfirmDialog.tsx`（`role="dialog"` の自作。Escape でも閉じる）。
+- 削除の確認ダイアログは `DeleteConfirmDialog.tsx`（shadcn の `alert-dialog`。役割（role）は `alertdialog`。Escape・キャンセルで閉じる処理は Base UI がやる）。
+  - 開閉（`isDeleteDialogOpen`）と対象のタスク（`deletingTask`）は別の state。閉じるアニメーション中も文言を残すため、タスクは `onOpenChangeComplete`（アニメーション完了後）で消す。
+- 画面の部品はすべて shadcn/ui（`Card` / `Input` / `Textarea` / `Label` / `NativeSelect` / `Button` / `Badge` / `Alert` / `AlertDialog` / `Skeleton`）。色は `text-muted-foreground` などテーマの CSS 変数を使い、`zinc-*` などを直接書かない（列の色の点 `statusDotClass` だけは例外）。
+  - 状態の選択は、ネイティブの `<select>` のまま見た目を整える `NativeSelect` を使う（Base UI の `Select` はネイティブではないので、テストの `selectOptions` が使えなくなる）。
 - `_components` のように `_` で始まるフォルダは URL（ページ）にならない。ページ専用の部品はここに置く。
 - **保存中のタスク**：追加直後でまだサーバーの応答がないタスクは id が `optimistic-` で始まる仮の値なので、編集・削除ボタンを無効にしている（`TaskCard` の `isSaving`）。
 - **Server Action は外から直接呼べる窓口**なので、画面でチェック済みでも、サーバー側で必ず `validateTaskInput` をもう一度通す。
@@ -88,7 +91,8 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - **画面のテスト**（`TaskBoard.test.tsx`）は、テスト内の `FakeServer` が Server Action の代わりになり、保存後の一覧を `startTransition` の中で渡し直す（`refresh()` の再現）。
   - 応答を止める `serverDelay` を使うテストでは、最後に必ず解決させる。終わらないトランジションが残ると、React が後続のテストのトランジションまで待たせてしまい、無関係なテストが失敗する。
   - 1件だけで実行すると通るのに全体で失敗するときは、まずこの「前のテストの処理が残っている」ことを疑う。
-- 画面のテストは、ラベルやボタン名などの見える名前（アクセシブルな名前）で要素を探している。主なもの：フォーム「タスクを追加」、ボタン「「〇〇」を編集」「「〇〇」を削除」、編集フォーム「「〇〇」を編集中」、列（`region`）「未着手」「進行中」「完了」、ダイアログ「タスクを削除しますか？」。文言を変えるとテストも直す必要がある。
+- 画面のテストは、ラベルやボタン名などの見える名前（アクセシブルな名前）で要素を探している。主なもの：フォーム「タスクを追加」、ボタン「「〇〇」を編集」「「〇〇」を削除」、編集フォーム「「〇〇」を編集中」、列（`region`）「未着手」「進行中」「完了」、ダイアログ（`alertdialog`）「タスクを削除しますか？」。文言を変えるとテストも直す必要がある。
+- ダイアログが開いている間は背後の画面が `aria-hidden` になるため、背後の要素を `getByRole` で探すときは `{ hidden: true }` を付ける。
 - 同じ文言が追加フォームと編集フォームの両方にある（「タイトル」など）ので、`within(フォーム)` で範囲を絞ってから探す。
 
 ## 開発の進め方
