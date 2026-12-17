@@ -145,6 +145,8 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - ブラウザを操作するツールは使っていない。実際の画面は `npm run dev` のあと `curl http://localhost:3000` で HTML を確かめ、操作の確認はユーザーに頼む。
 - `.claude/`（個人の設定）はコミットしない。
 
+- **スマホなど localhost 以外から開発サーバーを開くとき**：そのアドレスを `next.config.ts` の `allowedDevOrigins` に入れ、開発サーバーを再起動する。入れないと開発用の通信（`/_next/hmr`）が止められ、画面は出るのにボタンが反応しない（ログに `Blocked cross-origin request` と出る）。今は `192.168.11.9`（この PC の家庭内アドレス。ルーターの都合で変わることがある）。本番（`npm run build` / Vercel）には関係しない設定。
+
 ## 依存関係
 
 - `@types/node` は Vitest の peer 依存に合わせて `^24` にしている（`^20` に戻すと npm install が ERESOLVE で失敗する）。
