@@ -68,3 +68,8 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - `console.log`を本番コードに残さないでください
 - 既存のテストを削除しないでください
 - any型を使用しないでください
+
+## MCP活用ルール
+- ライブラリの使い方は、学習データではなく最新の公式ドキュメントで確認してください。
+  - Next.js：まず `node_modules/next/dist/docs/` を読み、足りないときだけ Context7 を使う
+  - Vitest・Supabase など：Context7 で、package.json に書かれたバージョンのドキュメントを確認する
