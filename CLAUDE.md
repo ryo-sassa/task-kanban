@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-`task-kanban` はタスク管理用のカンバンボードアプリ。現時点では `create-next-app` で生成した初期状態に、テスト環境と Supabase への接続設定を追加しただけで、カンバンの機能はまだ実装していない。
+`task-kanban` はタスク管理用のカンバンボードアプリ。現時点では、タスクの追加・編集（状態＝列の変更を含む）・削除ができる。ドラッグ&ドロップとログイン機能はまだない。
 
 ユーザーはプログラミング初心者。説明は日本語で、専門用語にはかみくだいた説明を添えること。
 
@@ -36,7 +36,11 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 
 ## Supabase
 
-- `@supabase/supabase-js` を使う。データベース（テーブル）はまだ作っていない。
+- `@supabase/supabase-js` を使う。プロジェクト ref は `hahncrdzbdcdjjrhjvjt`。スキーマの確認・変更は Supabase MCP（`list_tables` / `apply_migration` / `get_advisors` / `generate_typescript_types`）で行う。
+- **テーブル `public.tasks`**：`id`（uuid）/ `title`（前後の空白を除いて1〜100文字）/ `description`（1000文字まで、初期値 `''`）/ `status`（`'todo'`・`'in_progress'`・`'done'`）/ `created_at` / `updated_at`（トリガーで自動更新）。
+  - 文字数の上限は DB の check 制約と `src/lib/tasks/validateTaskInput.ts` の両方にある。変えるときはそろえる。
+  - **RLS は有効だが、ログイン機能ができるまでの暫定で anon（公開キー）にも全操作を許可している**。URL とキーを知っていれば誰でも書き換えられるので、公開前にユーザーごとの制限に変える。
+- **スキーマを変えるとき**：MCP の `apply_migration` で適用し、同じ SQL を `supabase/migrations/<version>_<name>.sql` に写しとして保存する（version は `list_migrations` で確認）。適用後は `get_advisors` で警告を確認し、`generate_typescript_types` の結果で `src/lib/supabase/database.types.ts` を置き換える（手で編集しない）。
 - **環境変数**：`NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。キー名は `.env.example`（コミット対象）、実際の値は `.env.local`（コミットしない）に書く。キーを増やすときは `.env.example` にも追加する。`.env.local` は読み取りが禁止されているので、中身を読もうとしないこと。
 - **クライアント**：`src/lib/supabase/client.ts` の `supabase` を import して使い回す。環境変数がないと import した時点で例外を投げるので、テストではこのファイルを直接 import しないか、環境変数を用意する。
 - **起動時の接続チェック**：`src/instrumentation.ts` の `register()` が、サーバー起動時に1回だけ `checkSupabaseConnection()`（`src/lib/supabase/checkConnection.ts`）を実行する。
@@ -44,12 +48,26 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
   - `checkSupabaseConnection()` は `/auth/v1/health` にアクセスして URL とキーが正しいかを確かめる関数で、例外を投げずに `{ ok, message }` を返す。テーブルの読み書きまでは確認しない。
   - テスト（`checkConnection.test.ts`）では `vi.stubGlobal("fetch", ...)` で `fetch` だけをモックする。
 
+## タスク機能の構成
+
+- `src/lib/tasks/types.ts`：`Task` などの型と、状態の一覧・表示名（`taskStatuses` / `taskStatusLabels`）。
+- `src/lib/tasks/validateTaskInput.ts`：入力チェック。画面（送信前）と Server Action（保存前）の両方で使う。
+- `src/lib/tasks/taskRepository.ts`：tasks テーブルの読み書き。Supabase クライアントを引数で受け取る。
+- `src/app/actions.ts`：Server Action（`'use server'`）。チェック → 保存 → `refresh()`（`next/cache`）でページを描き直す。失敗しても例外は投げず `{ ok: false, message }` を返す。
+- `src/app/_components/TaskBoardSection.tsx`：`connection()` のあと DB から一覧を読む async の Server Component。`page.tsx` で `<Suspense>` に包んでいる（`cacheComponents` が有効なため）。
+- `src/app/_components/TaskBoard.tsx`：画面本体（Client Component）。`useOptimistic` でサーバーの応答を待たずに一覧へ反映し、失敗したら自動で元に戻してエラー（`role="alert"`）を出す。Server Action は props で受け取る。
+  - `await` のあとの state 更新は `startTransition` で包む（包まないとトランジションの外の更新になる）。
+- 削除の確認ダイアログは `DeleteConfirmDialog.tsx`（`role="dialog"` の自作。Escape でも閉じる）。
+
 ## テスト
 
 - Vitest 5 + React Testing Library + jsdom を使う。設定は `vitest.config.mts`、共通の準備は `vitest.setup.ts`（jest-dom のマッチャー登録と、各テスト後の `cleanup`）。
 - テストファイルは `src/**/*.test.{ts,tsx}` にテスト対象と並べて置く。`globals` は無効なので、`describe` / `it` / `expect` は `vitest` から import する。
 - jsdom では async の Server Component を描画できない。テストするのは同期コンポーネントか、ロジックを切り出した関数にする。
-- `src/app/page.test.tsx` はテンプレートのトップページを検証するサンプル。トップページを書き換えたら、このテストも合わせて更新する。
+- `src/app/page.test.tsx` はトップページの見出しを検証する。async の `TaskBoardSection` は jsdom で描画できないため、このテストでだけ `vi.mock` で置き換えている。
+- **Supabase の偽物**：`src/test/fakeSupabaseClient.ts`（メモリ上の配列で動く）。`failNext(message)` で次の1回だけ失敗させられる。リポジトリや Server Action のテストで使う。アプリが新しいクエリの書き方（例：`.eq` 以外の絞り込み）を使ったら、偽物にも追加する。
+- **画面のテスト**（`TaskBoard.test.tsx`）は、テスト内の `FakeServer` が Server Action の代わりになり、保存後の一覧を `startTransition` の中で渡し直す（`refresh()` の再現）。
+  - 応答を止める `serverDelay` を使うテストでは、最後に必ず解決させる。終わらないトランジションが残ると、React が後続のテストのトランジションまで待たせてしまい、無関係なテストが失敗する。
 
 ## 依存関係
 
