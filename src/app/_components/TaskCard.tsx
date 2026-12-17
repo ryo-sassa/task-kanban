@@ -1,6 +1,9 @@
 "use client";
 
 import { useId } from "react";
+import { Loader2Icon, PencilIcon, Trash2Icon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import type { Task, TaskFieldErrors, TaskFormValues } from "@/lib/tasks/types";
 import { TaskForm } from "./TaskForm";
 
@@ -20,16 +23,18 @@ export function TaskCard({ task, isEditing, isSaving, onEdit, onCancelEdit, onSa
 
   if (isEditing) {
     return (
-      <div className="rounded-lg border border-zinc-300 bg-white p-3 dark:border-zinc-700 dark:bg-zinc-900">
-        <TaskForm
-          formLabel={`「${task.title}」を編集中`}
-          initialValues={{ title: task.title, description: task.description, status: task.status }}
-          submitLabel="保存"
-          showStatus
-          onSubmit={onSave}
-          onCancel={onCancelEdit}
-        />
-      </div>
+      <Card size="sm" className="ring-2 ring-ring/40 shadow-md">
+        <CardContent>
+          <TaskForm
+            formLabel={`「${task.title}」を編集中`}
+            initialValues={{ title: task.title, description: task.description, status: task.status }}
+            submitLabel="保存"
+            showStatus
+            onSubmit={onSave}
+            onCancel={onCancelEdit}
+          />
+        </CardContent>
+      </Card>
     );
   }
 
@@ -37,36 +42,51 @@ export function TaskCard({ task, isEditing, isSaving, onEdit, onCancelEdit, onSa
     <article
       aria-labelledby={titleId}
       aria-busy={isSaving || undefined}
-      className="flex flex-col gap-2 rounded-lg border border-zinc-200 bg-white p-3 shadow-sm aria-busy:opacity-60 dark:border-zinc-800 dark:bg-zinc-900"
+      className="group/task aria-busy:opacity-60"
     >
-      <h3 id={titleId} className="break-words font-medium">
-        {task.title}
-      </h3>
-      {task.description && (
-        <p className="whitespace-pre-wrap break-words text-sm text-zinc-600 dark:text-zinc-400">
-          {task.description}
-        </p>
-      )}
-      <div className="flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={onEdit}
-          disabled={isSaving}
-          aria-label={`「${task.title}」を編集`}
-          className="rounded-md px-2 py-1 text-sm text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800"
-        >
-          編集
-        </button>
-        <button
-          type="button"
-          onClick={onDelete}
-          disabled={isSaving}
-          aria-label={`「${task.title}」を削除`}
-          className="rounded-md px-2 py-1 text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:hover:bg-red-950"
-        >
-          削除
-        </button>
-      </div>
+      <Card size="sm" className="shadow-xs transition-shadow group-hover/task:shadow-md">
+        <CardContent className="flex items-start gap-2">
+          <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+            <h3 id={titleId} className="font-medium leading-snug break-words">
+              {task.title}
+            </h3>
+            {task.description && (
+              <p className="text-sm whitespace-pre-wrap break-words text-muted-foreground">
+                {task.description}
+              </p>
+            )}
+            {isSaving && (
+              <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                <Loader2Icon className="size-3 animate-spin" />
+                保存中…
+              </p>
+            )}
+          </div>
+          <div className="-mt-1 -mr-1 flex shrink-0 gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover/task:opacity-100 md:group-focus-within/task:opacity-100">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onEdit}
+              disabled={isSaving}
+              aria-label={`「${task.title}」を編集`}
+            >
+              <PencilIcon />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              onClick={onDelete}
+              disabled={isSaving}
+              aria-label={`「${task.title}」を削除`}
+              className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2Icon />
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </article>
   );
 }

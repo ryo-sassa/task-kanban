@@ -9,8 +9,14 @@ import {
   type TaskFieldErrors,
   type TaskFormValues,
   type TaskInput,
+  type TaskStatus,
 } from "@/lib/tasks/types";
 import { validateTaskInput } from "@/lib/tasks/validateTaskInput";
+import { CircleAlertIcon, InboxIcon, PlusIcon } from "lucide-react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { DeleteConfirmDialog } from "./DeleteConfirmDialog";
 import { TaskCard } from "./TaskCard";
 import { TaskForm } from "./TaskForm";
@@ -31,6 +37,13 @@ type OptimisticChange =
 const optimisticIdPrefix = "optimistic-";
 const emptyForm: TaskFormValues = { title: "", description: "", status: "todo" };
 
+// 列の見出しの横に出す色の点
+const statusDotClass: Record<TaskStatus, string> = {
+  todo: "bg-slate-400",
+  in_progress: "bg-amber-500",
+  done: "bg-emerald-500",
+};
+
 function applyChange(tasks: Task[], change: OptimisticChange): Task[] {
   switch (change.type) {
     case "create":
@@ -49,7 +62,9 @@ export function TaskBoard({ tasks, createTaskAction, updateTaskAction, deleteTas
   const [optimisticTasks, addOptimisticChange] = useOptimistic(tasks, applyChange);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  // ダイアログの開閉と、ダイアログに出すタスクは分けて持つ（閉じるアニメーションの間も文言を残すため）
   const [deletingTask, setDeletingTask] = useState<Task | null>(null);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   function runMutation(change: OptimisticChange, action: () => Promise<ActionResult>) {
     setErrorMessage(null);
@@ -90,77 +105,109 @@ export function TaskBoard({ tasks, createTaskAction, updateTaskAction, deleteTas
     return null;
   }
 
+  function handleRequestDelete(task: Task) {
+    setDeletingTask(task);
+    setIsDeleteDialogOpen(true);
+  }
+
   function handleConfirmDelete() {
     if (!deletingTask) return;
     const taskId = deletingTask.id;
-    setDeletingTask(null);
+    setIsDeleteDialogOpen(false);
     runMutation({ type: "delete", id: taskId }, () => deleteTaskAction(taskId));
   }
 
-  const handleCancelDelete = useCallback(() => setDeletingTask(null), []);
+  const handleCancelDelete = useCallback(() => setIsDeleteDialogOpen(false), []);
+  const handleDeleteDialogClosed = useCallback(() => setDeletingTask(null), []);
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="rounded-lg border border-zinc-200 bg-zinc-50 p-4 dark:border-zinc-800 dark:bg-zinc-950">
-        <TaskForm
-          formLabel="タスクを追加"
-          initialValues={emptyForm}
-          submitLabel="追加"
-          resetOnSuccess
-          onSubmit={handleCreate}
-        />
-      </section>
+    <div className="grid items-start gap-6 lg:grid-cols-[18rem_1fr]">
+      <Card className="shadow-sm lg:sticky lg:top-6">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <PlusIcon className="size-4 text-muted-foreground" />
+            新しいタスク
+          </CardTitle>
+          <CardDescription>追加したタスクは「未着手」に入ります</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <TaskForm
+            formLabel="タスクを追加"
+            initialValues={emptyForm}
+            submitLabel="追加"
+            submitIcon={<PlusIcon />}
+            resetOnSuccess
+            onSubmit={handleCreate}
+          />
+        </CardContent>
+      </Card>
 
-      {errorMessage && (
-        <p role="alert" className="rounded-md bg-red-50 px-4 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {errorMessage}
-        </p>
-      )}
+      <div className="flex min-w-0 flex-col gap-4">
+        {errorMessage && (
+          <Alert variant="destructive">
+            <CircleAlertIcon />
+            <AlertTitle>{errorMessage}</AlertTitle>
+            <AlertDescription>変更は元に戻しました。時間をおいてもう一度お試しください。</AlertDescription>
+          </Alert>
+        )}
 
-      {optimisticTasks.length === 0 && (
-        <p className="text-center text-zinc-500">タスクがありません</p>
-      )}
+        {optimisticTasks.length === 0 && (
+          <div className="flex flex-col items-center gap-1 rounded-xl border border-dashed bg-card/50 px-4 py-6 text-center">
+            <InboxIcon className="size-6 text-muted-foreground" />
+            <p className="font-medium">タスクがありません</p>
+            <p className="text-sm text-muted-foreground">左のフォームから最初のタスクを追加しましょう</p>
+          </div>
+        )}
 
-      <div className="grid gap-4 md:grid-cols-3">
-        {taskStatuses.map((status) => {
-          const columnTasks = optimisticTasks.filter((task) => task.status === status);
-          const headingId = `${id}-${status}`;
-          return (
-            <section
-              key={status}
-              aria-labelledby={headingId}
-              className="flex flex-col gap-3 rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800/50"
-            >
-              <div className="flex items-center justify-between">
-                <h2 id={headingId} className="font-semibold">
-                  {taskStatusLabels[status]}
-                </h2>
-                <span className="text-sm text-zinc-500">{columnTasks.length}件</span>
-              </div>
-              {columnTasks.map((task) => (
-                <TaskCard
-                  key={task.id}
-                  task={task}
-                  isEditing={editingId === task.id}
-                  isSaving={task.id.startsWith(optimisticIdPrefix)}
-                  onEdit={() => setEditingId(task.id)}
-                  onCancelEdit={() => setEditingId(null)}
-                  onSave={(values) => handleUpdate(task.id, values)}
-                  onDelete={() => setDeletingTask(task)}
-                />
-              ))}
-            </section>
-          );
-        })}
+        <div className="grid gap-4 md:grid-cols-3">
+          {taskStatuses.map((status) => {
+            const columnTasks = optimisticTasks.filter((task) => task.status === status);
+            const headingId = `${id}-${status}`;
+            return (
+              <section
+                key={status}
+                aria-labelledby={headingId}
+                className="flex flex-col gap-3 rounded-2xl bg-muted/60 p-3 ring-1 ring-foreground/5"
+              >
+                <div className="flex items-center gap-2 px-1">
+                  <span aria-hidden="true" className={cn("size-2 rounded-full", statusDotClass[status])} />
+                  <h2 id={headingId} className="text-sm font-semibold">
+                    {taskStatusLabels[status]}
+                  </h2>
+                  <Badge variant="secondary" className="ml-auto bg-background tabular-nums">
+                    {columnTasks.length}件
+                  </Badge>
+                </div>
+                {columnTasks.map((task) => (
+                  <TaskCard
+                    key={task.id}
+                    task={task}
+                    isEditing={editingId === task.id}
+                    isSaving={task.id.startsWith(optimisticIdPrefix)}
+                    onEdit={() => setEditingId(task.id)}
+                    onCancelEdit={() => setEditingId(null)}
+                    onSave={(values) => handleUpdate(task.id, values)}
+                    onDelete={() => handleRequestDelete(task)}
+                  />
+                ))}
+                {columnTasks.length === 0 && optimisticTasks.length > 0 && (
+                  <p className="rounded-xl border border-dashed border-foreground/10 py-6 text-center text-xs text-muted-foreground">
+                    まだありません
+                  </p>
+                )}
+              </section>
+            );
+          })}
+        </div>
       </div>
 
-      {deletingTask && (
-        <DeleteConfirmDialog
-          task={deletingTask}
-          onConfirm={handleConfirmDelete}
-          onCancel={handleCancelDelete}
-        />
-      )}
+      <DeleteConfirmDialog
+        task={deletingTask}
+        open={isDeleteDialogOpen}
+        onConfirm={handleConfirmDelete}
+        onCancel={handleCancelDelete}
+        onClosed={handleDeleteDialogClosed}
+      />
     </div>
   );
 }

@@ -1,6 +1,11 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select";
+import { Textarea } from "@/components/ui/textarea";
 import {
   taskStatuses,
   taskStatusLabels,
@@ -13,6 +18,8 @@ type Props = {
   formLabel: string;
   initialValues: TaskFormValues;
   submitLabel: string;
+  // ボタンの文字の前に出すアイコン（任意）
+  submitIcon?: ReactNode;
   showStatus?: boolean;
   resetOnSuccess?: boolean;
   // 入力エラーがあれば返す。null なら受け付けられた
@@ -20,13 +27,11 @@ type Props = {
   onCancel?: () => void;
 };
 
-const inputClass =
-  "w-full rounded-md border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 aria-invalid:border-red-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100";
-
 export function TaskForm({
   formLabel,
   initialValues,
   submitLabel,
+  submitIcon,
   showStatus = false,
   resetOnSuccess = false,
   onSubmit,
@@ -52,86 +57,73 @@ export function TaskForm({
   }
 
   return (
-    <form aria-label={formLabel} onSubmit={handleSubmit} noValidate className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-title`} className="text-sm font-medium">
-          タイトル
-        </label>
-        <input
+    <form aria-label={formLabel} onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-title`}>タイトル</Label>
+        <Input
           id={`${id}-title`}
           type="text"
           value={values.title}
           maxLength={titleMaxLength}
+          placeholder="例：企画書を書く"
           aria-invalid={errors.title ? true : undefined}
           aria-describedby={errors.title ? `${id}-title-error` : undefined}
           onChange={(event) => update("title", event.target.value)}
-          className={inputClass}
         />
         {errors.title && (
-          <p id={`${id}-title-error`} className="text-sm text-red-600">
+          <p id={`${id}-title-error`} className="text-sm text-destructive">
             {errors.title}
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-1">
-        <label htmlFor={`${id}-description`} className="text-sm font-medium">
-          説明
-        </label>
-        <textarea
+      <div className="flex flex-col gap-2">
+        <Label htmlFor={`${id}-description`}>説明</Label>
+        <Textarea
           id={`${id}-description`}
           value={values.description}
           maxLength={descriptionMaxLength}
-          rows={2}
+          placeholder="メモや詳細（任意）"
           aria-invalid={errors.description ? true : undefined}
           aria-describedby={errors.description ? `${id}-description-error` : undefined}
           onChange={(event) => update("description", event.target.value)}
-          className={inputClass}
         />
         {errors.description && (
-          <p id={`${id}-description-error`} className="text-sm text-red-600">
+          <p id={`${id}-description-error`} className="text-sm text-destructive">
             {errors.description}
           </p>
         )}
       </div>
 
       {showStatus && (
-        <div className="flex flex-col gap-1">
-          <label htmlFor={`${id}-status`} className="text-sm font-medium">
-            状態
-          </label>
-          <select
+        <div className="flex flex-col gap-2">
+          <Label htmlFor={`${id}-status`}>状態</Label>
+          <NativeSelect
             id={`${id}-status`}
             value={values.status}
+            className="w-full"
             onChange={(event) => update("status", event.target.value)}
-            className={inputClass}
           >
             {taskStatuses.map((status) => (
-              <option key={status} value={status}>
+              <NativeSelectOption key={status} value={status}>
                 {taskStatusLabels[status]}
-              </option>
+              </NativeSelectOption>
             ))}
-          </select>
-          {errors.status && <p className="text-sm text-red-600">{errors.status}</p>}
+          </NativeSelect>
+          {errors.status && <p className="text-sm text-destructive">{errors.status}</p>}
         </div>
       )}
 
-      <div className="flex gap-2">
-        <button
-          type="submit"
-          className="rounded-md bg-zinc-900 px-4 py-2 text-sm font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
-        >
-          {submitLabel}
-        </button>
+      <div className="flex justify-end gap-2">
         {onCancel && (
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded-md border border-zinc-300 px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800"
-          >
+          <Button type="button" variant="outline" onClick={onCancel}>
             キャンセル
-          </button>
+          </Button>
         )}
+        <Button type="submit">
+          {submitIcon}
+          {submitLabel}
+        </Button>
       </div>
     </form>
   );

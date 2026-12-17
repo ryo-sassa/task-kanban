@@ -275,9 +275,11 @@ describe("TaskBoard 削除", () => {
 
     await user.click(screen.getByRole("button", { name: "「消すタスク」を削除" }));
 
-    const dialog = screen.getByRole("dialog", { name: "タスクを削除しますか？" });
+    const dialog = screen.getByRole("alertdialog", { name: "タスクを削除しますか？" });
     expect(within(dialog).getByText(/「消すタスク」を削除します/)).toBeInTheDocument();
-    expect(within(column("未着手")).getByText("消すタスク")).toBeInTheDocument();
+    // ダイアログが開いている間、背後の画面は支援技術から隠される（aria-hidden）ので hidden: true で探す
+    const todoColumn = screen.getByRole("region", { name: "未着手", hidden: true });
+    expect(within(todoColumn).getByText("消すタスク")).toBeInTheDocument();
     expect(calls.delete).not.toHaveBeenCalled();
   });
 
@@ -288,10 +290,10 @@ describe("TaskBoard 削除", () => {
 
     await user.click(screen.getByRole("button", { name: "「消すタスク」を削除" }));
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "削除する" }),
     );
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     await waitFor(() => {
       expect(screen.queryByText("消すタスク")).not.toBeInTheDocument();
     });
@@ -303,10 +305,10 @@ describe("TaskBoard 削除", () => {
 
     await user.click(screen.getByRole("button", { name: "「消すタスク」を削除" }));
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "キャンセル" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "キャンセル" }),
     );
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByText("消すタスク")).toBeInTheDocument();
     expect(calls.delete).not.toHaveBeenCalled();
   });
@@ -317,7 +319,7 @@ describe("TaskBoard 削除", () => {
     await user.click(screen.getByRole("button", { name: "「消すタスク」を削除" }));
     await user.keyboard("{Escape}");
 
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByText("消すタスク")).toBeInTheDocument();
     expect(calls.delete).not.toHaveBeenCalled();
   });
@@ -330,7 +332,7 @@ describe("TaskBoard 削除", () => {
 
     await user.click(screen.getByRole("button", { name: "「消せないタスク」を削除" }));
     await user.click(
-      within(screen.getByRole("dialog")).getByRole("button", { name: "削除する" }),
+      within(screen.getByRole("alertdialog")).getByRole("button", { name: "削除する" }),
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent("タスクの削除に失敗しました");
