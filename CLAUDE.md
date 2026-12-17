@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-`task-kanban` はタスク管理用のカンバンボードアプリ。現時点では `create-next-app` で生成した初期状態にテスト環境を追加しただけで、カンバンの機能はまだ実装していない。
+`task-kanban` はタスク管理用のカンバンボードアプリ。現時点では `create-next-app` で生成した初期状態に、テスト環境と Supabase への接続設定を追加しただけで、カンバンの機能はまだ実装していない。
 
 ユーザーはプログラミング初心者。説明は日本語で、専門用語にはかみくだいた説明を添えること。
 
@@ -33,6 +33,16 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
   - `layout.tsx` の props には、Next が生成するグローバル型 `LayoutProps<"/">` を使っている。
 - **Tailwind CSS v4**：PostCSS ではなく、`next.config.ts` の Turbopack ルール（`@tailwindcss/turbopack`）で読み込んでいる。`tailwind.config.*` はなく、テーマは `src/app/globals.css` の `@theme` で定義する。
 - **パスエイリアス**：`@/*` → `src/*`。`tsconfig.json` と `vitest.config.mts` の両方で設定しているので、変更するときは両方そろえる。
+
+## Supabase
+
+- `@supabase/supabase-js` を使う。データベース（テーブル）はまだ作っていない。
+- **環境変数**：`NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。キー名は `.env.example`（コミット対象）、実際の値は `.env.local`（コミットしない）に書く。キーを増やすときは `.env.example` にも追加する。`.env.local` は読み取りが禁止されているので、中身を読もうとしないこと。
+- **クライアント**：`src/lib/supabase/client.ts` の `supabase` を import して使い回す。環境変数がないと import した時点で例外を投げるので、テストではこのファイルを直接 import しないか、環境変数を用意する。
+- **起動時の接続チェック**：`src/instrumentation.ts` の `register()` が、サーバー起動時に1回だけ `checkSupabaseConnection()`（`src/lib/supabase/checkConnection.ts`）を実行する。
+  - 失敗したときだけ `console.error` で `❌` 付きのメッセージを出す。成功時は何も出さない（ユーザーの指示）。
+  - `checkSupabaseConnection()` は `/auth/v1/health` にアクセスして URL とキーが正しいかを確かめる関数で、例外を投げずに `{ ok, message }` を返す。テーブルの読み書きまでは確認しない。
+  - テスト（`checkConnection.test.ts`）では `vi.stubGlobal("fetch", ...)` で `fetch` だけをモックする。
 
 ## テスト
 
