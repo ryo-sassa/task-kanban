@@ -72,14 +72,55 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
   - `await` のあとの state 更新は `startTransition` で包む（包まないとトランジションの外の更新になる）。
 - 削除の確認ダイアログは `DeleteConfirmDialog.tsx`（shadcn の `alert-dialog`。役割（role）は `alertdialog`。Escape・キャンセルで閉じる処理は Base UI がやる）。
   - 開閉（`isDeleteDialogOpen`）と対象のタスク（`deletingTask`）は別の state。閉じるアニメーション中も文言を残すため、タスクは `onOpenChangeComplete`（アニメーション完了後）で消す。
-- 画面の部品はすべて shadcn/ui（`Card` / `Input` / `Textarea` / `Label` / `NativeSelect` / `Button` / `Badge` / `Alert` / `AlertDialog` / `Skeleton`）。色は `text-muted-foreground` などテーマの CSS 変数を使い、`zinc-*` などを直接書かない（列の色の点 `statusDotClass` だけは例外）。
-  - 状態の選択は、ネイティブの `<select>` のまま見た目を整える `NativeSelect` を使う（Base UI の `Select` はネイティブではないので、テストの `selectOptions` が使えなくなる）。
 - `_components` のように `_` で始まるフォルダは URL（ページ）にならない。ページ専用の部品はここに置く。
 - **保存中のタスク**：追加直後でまだサーバーの応答がないタスクは id が `optimistic-` で始まる仮の値なので、編集・削除ボタンを無効にしている（`TaskCard` の `isSaving`）。
 - **Server Action は外から直接呼べる窓口**なので、画面でチェック済みでも、サーバー側で必ず `validateTaskInput` をもう一度通す。
 - **`refresh()` について**：Server Action の中でしか呼べない。`"use cache"` でキャッシュしたデータは更新しないので、将来キャッシュを使ったら `updateTag` / `revalidatePath` に切り替える。
 - **項目（列）を増やす手順**：マイグレーション → 型の再生成 → `types.ts` の `TaskInput` / `TaskFormValues` → `validateTaskInput`（とテスト）→ `TaskForm` の入力欄 → `fakeSupabaseClient.ts` の `createTaskRow` の初期値、の順にそろえる。
 - **まだないもの**：ドラッグ&ドロップ、列の中での並び替え（並び順の列がなく、作成日時の古い順に固定）、ログインとユーザーごとの RLS。ログインを入れるときは `tasks` に `user_id` を足し、ポリシーを `(select auth.uid()) = user_id` に変える（UPDATE は `using` と `with check` の両方）。
+
+## デザインルール
+
+画面を作る・直すときは、次の決まりに合わせて見た目をそろえる。
+
+### 部品
+- 画面の部品は shadcn/ui を使う。今使っているもの：`Card` / `Input` / `Textarea` / `Label` / `NativeSelect` / `Button` / `Badge` / `Alert` / `AlertDialog` / `Skeleton`。
+  - `<button>` や `<input>` などに自分でクラスを付けて作らない。必要な部品がなければ `npx shadcn@latest add <名前>` で追加する。
+  - 状態の選択は、ブラウザ標準の `<select>` のまま見た目を整える `NativeSelect` を使う（Base UI の `Select` は標準の `<select>` ではないので、テストの `selectOptions` が使えなくなる）。
+  - 確認が必要な操作（削除など）は `AlertDialog` で確かめる。エラーの表示は `Alert`（`variant="destructive"`）。
+- アイコンは `lucide-react` の `〇〇Icon`（例：`PencilIcon`）。アイコンだけのボタンには必ず `aria-label` を付ける（テストもこの名前でボタンを探す）。
+
+### 色
+- 色はテーマの CSS 変数（`globals.css`）から取る：文字は `text-foreground` / `text-muted-foreground`、背景は `bg-card` / `bg-muted`、危険な操作やエラーは `destructive`。
+  - `zinc-*` `red-*` などの色を直接書かない。そうしておけば、ダークモード（`.dark`）でも色が自動で切り替わる。
+  - 例外は列の見出しの色の点（`TaskBoard.tsx` の `statusDotClass`）だけ：未着手 `slate-400`、進行中 `amber-500`、完了 `emerald-500`。状態を増やすときはここにも色を足す。
+- 削除を実行するボタンだけは塗りつぶしの赤（`bg-destructive text-white`）にして目立たせる。カード上の削除アイコンは普段は灰色で、マウスを乗せたときだけ赤くする。
+
+### レイアウト
+- ページ全体は `max-w-7xl` で中央寄せ。PC（`lg` 以上）は左に追加フォーム（幅 `18rem`、スクロールしても追従する `sticky`）、右に3列のボード。`md` 未満（スマホ）は全部縦1列。
+- 余白は大きなまとまりの間を `gap-6`〜`gap-8`、列やフォームの中を `gap-2`〜`gap-4` にする。
+- 角の丸みは、列が `rounded-2xl`、カードとダイアログは shadcn の初期値（`rounded-xl`）。
+- 影は控えめにする：カードは `shadow-xs` で、マウスを乗せたら `shadow-md`。枠線より `ring-1 ring-foreground/5〜10` のような薄い輪郭を優先する。
+
+### 文字
+- ページ見出し（h1）：`text-2xl font-semibold tracking-tight`。その下に `text-sm text-muted-foreground` で一言説明を添える。
+- 列の見出し（h2）：`text-sm font-semibold`。タスクのタイトル（h3）：`font-medium`。補足や説明文は `text-sm text-muted-foreground`。
+- 画面の文言は日本語の丁寧語（「〜しましょう」「〜してください」）。入力欄には「例：企画書を書く」のような例を `placeholder` に入れる。
+
+### 状態ごとの表示
+- **空のとき**：点線の枠（`border border-dashed`）に短い案内を出す。ボード全体が空なら「タスクがありません」＋次にやること、列だけが空なら「まだありません」。
+- **読み込み中**：完成した画面と同じ形の `Skeleton` を出す（文字だけの「読み込み中…」にしない）。`role="status"` を付ける。
+- **保存中**：`aria-busy` を付けて薄く表示し、回るアイコン（`Loader2Icon`）と「保存中…」を出す。操作ボタンは無効にする。
+- **編集中**：カードをフォームに切り替え、`ring-2 ring-ring/40` で囲んで目立たせる。
+
+### 操作とアクセシビリティ（使いやすさ）
+- カードの編集・削除ボタンは、PC ではマウスを乗せたとき（またはキーボードで選んだとき）だけ表示し、スマホでは常に表示する（`md:opacity-0 md:group-hover/task:opacity-100 md:group-focus-within/task:opacity-100`）。
+- 見えない状態にするのは `opacity` だけにして、ボタン自体は消さない（キーボードやテストから操作できるようにするため）。
+- 色だけで意味を伝えない。色の点には必ず文字の見出しを並べ、飾りの要素には `aria-hidden="true"` を付ける。
+
+### 確認方法
+- 見た目を変えたら、Playwright MCP で PC（幅 1440）とスマホ（幅 390）のスクリーンショットを撮って確かめる。保存先は `.playwright-mcp/`（git には含めない）。
+- 本番の DB につながっているので、確認用のタスクはタイトルに `【確認用】` を付けて作り、終わったら必ず削除する。もともとあるタスクは触らない。
 
 ## テスト
 
