@@ -62,7 +62,8 @@ export function TaskCard({ task, isEditing, isSaving, onEdit, onCancelEdit, onSa
               </p>
             )}
           </div>
-          <div className="-mt-1 -mr-1 flex shrink-0 gap-0.5 opacity-100 transition-opacity md:opacity-0 md:group-hover/task:opacity-100 md:group-focus-within/task:opacity-100">
+          {/* 操作ボタンは常に表示する（マウスを乗せたときだけ出す方式は、タッチ操作の機器で見えなくなるため使わない） */}
+          <div className="-mt-1 -mr-1 flex shrink-0 gap-0.5">
             <Button
               type="button"
               variant="ghost"
@@ -70,6 +71,7 @@ export function TaskCard({ task, isEditing, isSaving, onEdit, onCancelEdit, onSa
               onClick={onEdit}
               disabled={isSaving}
               aria-label={`「${task.title}」を編集`}
+              className="text-muted-foreground"
             >
               <PencilIcon />
             </Button>
