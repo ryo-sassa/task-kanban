@@ -41,6 +41,13 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
   - 文字数の上限は DB の check 制約と `src/lib/tasks/validateTaskInput.ts` の両方にある。変えるときはそろえる。
   - **RLS は有効だが、ログイン機能ができるまでの暫定で anon（公開キー）にも全操作を許可している**。URL とキーを知っていれば誰でも書き換えられるので、公開前にユーザーごとの制限に変える。
 - **スキーマを変えるとき**：MCP の `apply_migration` で適用し、同じ SQL を `supabase/migrations/<version>_<name>.sql` に写しとして保存する（version は `list_migrations` で確認）。適用後は `get_advisors` で警告を確認し、`generate_typescript_types` の結果で `src/lib/supabase/database.types.ts` を置き換える（手で編集しない）。
+  - 本番のプロジェクトに直接反映される（ローカルの Supabase は使っていない）。マイグレーション名は snake_case。
+  - 新しいテーブルは同じマイグレーションの中で、`grant`（anon / authenticated へのアクセス権）・`enable row level security`・ポリシーをまとめて書く。新しいテーブルが自動で API に公開されるとは限らないため、`grant` は明示する。
+  - ポリシーは `to anon, authenticated` のように `TO` 句で対象を指定する（`auth.role()` は非推奨）。UPDATE には SELECT ポリシーも必要（ないと0件更新になり、エラーも出ない）。
+  - 関数は `security invoker` と `set search_path = ''` を付ける。トリガー専用の関数は `revoke execute ... from public, anon, authenticated` しておく（`set_updated_at()` が例）。
+  - 適用後の動作確認は `execute_sql` で `begin; set local role anon; ...; rollback;` とすると、公開キーと同じ権限で試せて、データも残らない。確認用にデータを入れたら必ず消す。
+- **Supabase MCP が使えないとき**：プラグイン（`.claude/settings.local.json` の `supabase@supabase-community-supabase-plugin`）は Claude Code の起動時にしか読み込まれない。ツール（`mcp__plugin_supabase_supabase__*`）が見つからなければ、`claude --continue` で開き直し、`/mcp` で認証する。
+- Supabase のドキュメントは MCP の `search_docs` でも引ける。
 - **環境変数**：`NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`。キー名は `.env.example`（コミット対象）、実際の値は `.env.local`（コミットしない）に書く。キーを増やすときは `.env.example` にも追加する。`.env.local` は読み取りが禁止されているので、中身を読もうとしないこと。
 - **クライアント**：`src/lib/supabase/client.ts` の `supabase` を import して使い回す。環境変数がないと import した時点で例外を投げるので、テストではこのファイルを直接 import しないか、環境変数を用意する。
 - **起動時の接続チェック**：`src/instrumentation.ts` の `register()` が、サーバー起動時に1回だけ `checkSupabaseConnection()`（`src/lib/supabase/checkConnection.ts`）を実行する。
@@ -58,6 +65,12 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - `src/app/_components/TaskBoard.tsx`：画面本体（Client Component）。`useOptimistic` でサーバーの応答を待たずに一覧へ反映し、失敗したら自動で元に戻してエラー（`role="alert"`）を出す。Server Action は props で受け取る。
   - `await` のあとの state 更新は `startTransition` で包む（包まないとトランジションの外の更新になる）。
 - 削除の確認ダイアログは `DeleteConfirmDialog.tsx`（`role="dialog"` の自作。Escape でも閉じる）。
+- `_components` のように `_` で始まるフォルダは URL（ページ）にならない。ページ専用の部品はここに置く。
+- **保存中のタスク**：追加直後でまだサーバーの応答がないタスクは id が `optimistic-` で始まる仮の値なので、編集・削除ボタンを無効にしている（`TaskCard` の `isSaving`）。
+- **Server Action は外から直接呼べる窓口**なので、画面でチェック済みでも、サーバー側で必ず `validateTaskInput` をもう一度通す。
+- **`refresh()` について**：Server Action の中でしか呼べない。`"use cache"` でキャッシュしたデータは更新しないので、将来キャッシュを使ったら `updateTag` / `revalidatePath` に切り替える。
+- **項目（列）を増やす手順**：マイグレーション → 型の再生成 → `types.ts` の `TaskInput` / `TaskFormValues` → `validateTaskInput`（とテスト）→ `TaskForm` の入力欄 → `fakeSupabaseClient.ts` の `createTaskRow` の初期値、の順にそろえる。
+- **まだないもの**：ドラッグ&ドロップ、列の中での並び替え（並び順の列がなく、作成日時の古い順に固定）、ログインとユーザーごとの RLS。ログインを入れるときは `tasks` に `user_id` を足し、ポリシーを `(select auth.uid()) = user_id` に変える（UPDATE は `using` と `with check` の両方）。
 
 ## テスト
 
@@ -68,6 +81,16 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
 - **Supabase の偽物**：`src/test/fakeSupabaseClient.ts`（メモリ上の配列で動く）。`failNext(message)` で次の1回だけ失敗させられる。リポジトリや Server Action のテストで使う。アプリが新しいクエリの書き方（例：`.eq` 以外の絞り込み）を使ったら、偽物にも追加する。
 - **画面のテスト**（`TaskBoard.test.tsx`）は、テスト内の `FakeServer` が Server Action の代わりになり、保存後の一覧を `startTransition` の中で渡し直す（`refresh()` の再現）。
   - 応答を止める `serverDelay` を使うテストでは、最後に必ず解決させる。終わらないトランジションが残ると、React が後続のテストのトランジションまで待たせてしまい、無関係なテストが失敗する。
+  - 1件だけで実行すると通るのに全体で失敗するときは、まずこの「前のテストの処理が残っている」ことを疑う。
+- 画面のテストは、ラベルやボタン名などの見える名前（アクセシブルな名前）で要素を探している。主なもの：フォーム「タスクを追加」、ボタン「「〇〇」を編集」「「〇〇」を削除」、編集フォーム「「〇〇」を編集中」、列（`region`）「未着手」「進行中」「完了」、ダイアログ「タスクを削除しますか？」。文言を変えるとテストも直す必要がある。
+- 同じ文言が追加フォームと編集フォームの両方にある（「タイトル」など）ので、`within(フォーム)` で範囲を絞ってから探す。
+
+## 開発の進め方
+
+- 機能ごとに `feature/<名前>` のブランチを作る。計画 → テストを先に書いて失敗を確認 → 実装 → 確認 → 関心事ごとにコミット（テーブル／データ操作／画面／ドキュメント）、の順で進める。
+- 確認は `npm run test:run`・`npx tsc --noEmit`・`npm run lint`・`npm run build` のすべて。ビルド結果でトップページ `/` が `◐ (Partial Prerender)` になるのは正常（DB の読み込みだけが表示時に行われる）。
+- ブラウザを操作するツールは使っていない。実際の画面は `npm run dev` のあと `curl http://localhost:3000` で HTML を確かめ、操作の確認はユーザーに頼む。
+- `.claude/`（個人の設定）はコミットしない。
 
 ## 依存関係
 
