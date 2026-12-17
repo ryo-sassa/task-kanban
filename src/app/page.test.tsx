@@ -1,9 +1,15 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import Home from "./page";
 
+// TaskBoardSection は DB を読む async の Server Component で、jsdom では描画できない。
+// トップページの骨組みだけを確かめるため、代わりの表示に置き換える。
+vi.mock("./_components/TaskBoardSection", () => ({
+  TaskBoardSection: () => <p>ボード</p>,
+}));
+
 describe("トップページ", () => {
-  it("見出しが表示される", () => {
+  it("トップページを表示したとき、見出し「タスクボード」が表示される", () => {
     // 1. 画面を描画する
     render(<Home />);
 
@@ -12,6 +18,6 @@ describe("トップページ", () => {
 
     // 3. 期待どおりか確認する
     expect(heading).toBeInTheDocument();
-    expect(heading).toHaveTextContent("To get started");
+    expect(heading).toHaveTextContent("タスクボード");
   });
 });
