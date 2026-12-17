@@ -33,6 +33,12 @@ npx vitest run -t "見出しが表示される"   # テスト名で絞り込み
   - `layout.tsx` の props には、Next が生成するグローバル型 `LayoutProps<"/">` を使っている。
 - **Tailwind CSS v4**：PostCSS ではなく、`next.config.ts` の Turbopack ルール（`@tailwindcss/turbopack`）で読み込んでいる。`tailwind.config.*` はなく、テーマは `src/app/globals.css` の `@theme` で定義する。
 - **パスエイリアス**：`@/*` → `src/*`。`tsconfig.json` と `vitest.config.mts` の両方で設定しているので、変更するときは両方そろえる。
+- **shadcn/ui**：`npx shadcn@latest init -d` で導入（設定は `components.json`、style は `base-nova`、色は `neutral`）。
+  - 部品は `npx shadcn@latest add <名前>`（例：`card`）で1つずつ追加し、`src/components/ui/` に置かれる。生成されたファイルはプロジェクトのコードとして自由に直してよい。
+  - 部品の土台は **Base UI**（`@base-ui/react`）。古い解説記事に多い Radix とは書き方が違うので、Context7 で最新のドキュメントを確認する。
+  - クラス名の合成は `cn` パッケージ（`clsx` + `tailwind-merge` の後継）。`src/lib/utils.ts` は `export { cn } from "cn"` の1行で、これが正しい形。
+  - テーマ（色・角の丸み・ダークモード）は `globals.css` の CSS 変数（`:root` / `.dark`）で定義している。
+  - フォントは `layout.tsx` の `next/font` で `variable: "--font-sans"` を付けて読み込み、`globals.css` の `--font-sans` とつないでいる。`init` はこの `layout.tsx` を更新しなかったので手で直した。変数名を変えるときは両方そろえる。
 
 ## Supabase
 
